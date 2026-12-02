@@ -1,0 +1,684 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Помощник откликов</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap">
+<style>
+/* Layout: одна колонка, тёмная сцена со статичным светом из угла. Анимация только у действий: сохранение, создание письма, смена статуса. */
+:root{
+  --bg:oklch(0.135 0.006 250); --surface:oklch(0.185 0.006 250); --surface-2:oklch(0.23 0.007 250); --field:oklch(0.155 0.006 250);
+  --fg:oklch(0.965 0.004 250); --muted:oklch(0.72 0.01 250); --line:oklch(0.3 0.008 250); --line-hi:oklch(0.46 0.01 250);
+  --accent:oklch(0.975 0.004 250); --accent-fg:oklch(0.17 0.006 250);
+  --ok:oklch(0.82 0.15 155); --ok-soft:oklch(0.28 0.055 155);
+  --warn:oklch(0.84 0.13 82); --warn-soft:oklch(0.3 0.055 82);
+  --bad:oklch(0.76 0.16 25); --bad-soft:oklch(0.28 0.07 25);
+  --neutral-soft:oklch(0.26 0.008 250);
+  --edge:oklch(1 0 0 / .09); --glow:oklch(1 0 0 / .12);
+  --ease:cubic-bezier(.16,1,.3,1);
+  --nav-h:calc(68px + env(safe-area-inset-bottom,0px));
+  --font-head:"Manrope","Inter",system-ui,sans-serif; --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:oklch(0.968 0.004 250); --surface:oklch(0.995 0.002 250); --surface-2:oklch(0.94 0.005 250); --field:oklch(0.985 0.003 250);
+  --fg:oklch(0.2 0.01 250); --muted:oklch(0.44 0.012 250); --line:oklch(0.87 0.006 250); --line-hi:oklch(0.68 0.01 250);
+  --accent:oklch(0.2 0.01 250); --accent-fg:oklch(0.98 0.003 250);
+  --ok:oklch(0.42 0.12 155); --ok-soft:oklch(0.92 0.05 155);
+  --warn:oklch(0.46 0.12 70); --warn-soft:oklch(0.93 0.06 85);
+  --bad:oklch(0.47 0.17 25); --bad-soft:oklch(0.93 0.04 25);
+  --neutral-soft:oklch(0.92 0.005 250);
+  --edge:oklch(1 0 0 / .8); --glow:oklch(1 0 0 / 0);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--font-body);-webkit-font-smoothing:antialiased;margin:0;
+  padding-block:20px calc(var(--nav-h) + 110px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.glow{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(560px 420px at 94% -6%,var(--glow),transparent 72%)}
+main{position:relative;z-index:1;max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:22px;min-width:0}
+h1,h2,h3{font-family:var(--font-head);margin:0;text-wrap:balance;letter-spacing:-.015em}
+h1{font-size:1.8rem;line-height:1.1;font-weight:800}
+h2{font-size:1.1rem;font-weight:700}
+h3{font-size:1rem;font-weight:700}
+p{margin:0}
+a{color:inherit}
+.muted{color:var(--muted)}
+.small{font-size:.9rem}
+.tiny{font-size:.82rem}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.icon-btn{flex:none;width:48px;height:48px;padding:0;border-radius:50%}
+.icon-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tight{gap:8px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:440px){.row{grid-template-columns:1fr}}
+label{display:flex;flex-direction:column;gap:6px;font-size:.88rem;font-weight:600;color:var(--muted);min-width:0}
+label .hint{font-weight:400;font-size:.82rem}
+input[type=text],input[type=url],input[type=search],input[type=date],textarea,select{
+  font:inherit;font-size:16px;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:12px;padding:13px 14px;width:100%;min-width:0;min-height:48px;
+  box-shadow:inset 0 1px 0 var(--edge);transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+textarea{resize:vertical;min-height:120px;line-height:1.55}
+::placeholder{color:oklch(0.55 0.01 250)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--line-hi);box-shadow:inset 0 1px 0 var(--edge),0 0 0 3px oklch(0.7 0.01 250 / .25)}
+button:focus-visible,a:focus-visible,summary:focus-visible,.chip:has(input:focus-visible){outline:2px solid var(--fg);outline-offset:2px}
+button,.btn{font:600 1rem var(--font-body);border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:12px 16px;cursor:pointer;text-align:center;text-decoration:none;
+  display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:48px;box-shadow:inset 0 1px 0 var(--edge);
+  transition:background-color .2s var(--ease),border-color .2s var(--ease),transform .15s var(--ease)}
+button:hover,.btn:hover{background:var(--surface-2);border-color:var(--line-hi)}
+button:active,.btn:active{transform:scale(.98)}
+button.primary,.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);box-shadow:inset 0 1px 0 oklch(1 0 0 / .6),0 0 24px var(--glow)}
+button.primary:hover{background:var(--accent);filter:brightness(.94)}
+button.danger{color:var(--bad)}
+button.link{background:none;border:0;box-shadow:none;color:var(--muted);min-height:44px;padding:8px 6px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.actions>*{flex:1 1 150px}
+.links{display:flex;gap:4px 14px;flex-wrap:wrap}
+.cta{position:sticky;bottom:calc(var(--nav-h) + 8px);z-index:4;padding:8px 0 4px;display:flex;flex-direction:column}
+.cta::before{content:"";position:absolute;inset:-10px -16px 0;background:linear-gradient(to top,var(--bg) 55%,transparent);z-index:-1;pointer-events:none}
+.cta button{width:100%;min-height:54px}
+button.busy{cursor:progress}
+.dots{display:inline-flex;gap:4px;margin-left:6px;align-items:center}
+.dots i{width:5px;height:5px;border-radius:50%;background:currentColor;animation:dot 1.1s var(--ease) infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,100%{opacity:.25}40%{opacity:1}}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{position:relative;flex-direction:row;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:0 16px;min-height:48px;font-weight:500;color:var(--fg);font-size:.95rem;cursor:pointer}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip:has(input:checked){background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0;box-shadow:inset 0 1px 0 var(--edge)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:inset 0 1px 0 var(--edge)}
+.stat{padding:14px 4px 12px;text-align:center;min-width:0}
+.stat+.stat{border-left:1px solid var(--line)}
+.stat b{display:block;font:800 1.6rem/1.1 var(--font-head);font-variant-numeric:tabular-nums}
+.stat span{display:block;margin-top:3px;font-size:.74rem;color:var(--muted)}
+.pill{font-size:.78rem;font-weight:700;border-radius:999px;padding:4px 11px;white-space:nowrap;letter-spacing:.01em;flex:none}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.neutral{background:var(--neutral-soft);color:var(--muted)}
+.list{display:flex;flex-direction:column}
+.item{display:flex;flex-direction:column;gap:6px;padding:14px 4px;border-top:1px solid var(--line);min-width:0;text-decoration:none;min-height:48px}
+.item:first-child{border-top:0}
+.item .head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.item .head b{overflow-wrap:anywhere;font-weight:600}
+.due{font-weight:600}
+.due.late{color:var(--bad)}
+.note{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.92rem;background:var(--surface)}
+.note.warn{border-color:var(--warn);background:var(--warn-soft);color:var(--fg)}
+.note.bad{border-color:var(--bad);background:var(--bad-soft)}
+.note b{font-weight:700}
+ul.plain{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.empty{padding:24px 8px;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+.empty p{max-width:34ch}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.confirm{display:flex;gap:10px;flex-wrap:wrap;align-items:center;border:1px solid var(--bad);border-radius:12px;padding:12px;background:var(--bad-soft)}
+.confirm span{flex:1 1 100%;font-size:.92rem}
+.confirm button{flex:1 1 130px}
+.check{flex-direction:row;align-items:flex-start;gap:12px;color:var(--fg);font-weight:500;min-height:48px;align-items:center}
+.check input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+.sep{height:1px;background:var(--line);border:0;margin:0}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);
+  padding:6px max(8px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.tabs-in{position:relative;max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.tab-ind{position:absolute;top:-6px;left:0;width:25%;height:2px;display:flex;justify-content:center;pointer-events:none;transition:transform .35s var(--ease),opacity .2s}
+.tab-ind::before{content:"";width:40%;height:2px;border-radius:2px;background:var(--fg)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;color:var(--muted);text-decoration:none;font-size:.72rem;font-weight:600;border-radius:10px;min-height:54px;justify-content:center}
+nav.tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs a[aria-current=page]{color:var(--fg)}
+.toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 76px);transform:translate(-50%,12px);z-index:20;max-width:min(92vw,520px);background:var(--accent);color:var(--accent-fg);border-radius:12px;padding:12px 16px;font-size:.92rem;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s var(--ease),transform .25s var(--ease)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.bad{background:var(--bad-soft);color:var(--bad);border:1px solid var(--bad)}
+.view-in{animation:fade .25s var(--ease) both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+.saved-flash{animation:flash .9s var(--ease)}
+@keyframes flash{0%{box-shadow:0 0 0 0 oklch(1 0 0 / 0)}30%{box-shadow:0 0 0 4px oklch(0.8 0.01 250 / .35)}100%{box-shadow:0 0 0 0 oklch(1 0 0 / 0)}}
+html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-motion="reduce"] *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+
+<div class="glow" aria-hidden="true"></div>
+<main id="app"></main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<nav class="tabs" aria-label="Разделы"><div class="tabs-in"><span class="tab-ind" id="tab-ind" aria-hidden="true"></span>
+  <a href="#home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/></svg>Главная</a>
+  <a href="#vacancies" data-tab="vacancies"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M9 7V5h6v2M4 12h16"/></svg>Вакансии</a>
+  <a href="#letter" data-tab="letter"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7.5l8 6 8-6"/></svg>Письмо</a>
+  <a href="#resumes" data-tab="resumes"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>Резюме</a>
+</div></nav>
+
+<script>
+(function(){
+'use strict';
+var KEY='otklik-v2',OLDKEY='otklik-v1';
+var STATUS=[['planned','В планах'],['prepared','Подготовлен'],['sent','Отклик отправлен'],['replied','Ответили'],['interview','Собеседование'],['offer','Предложение'],['rejected','Отказ'],['archive','Архив']];
+var TONE={planned:'neutral',prepared:'warn',sent:'ok',replied:'ok',interview:'ok',offer:'ok',rejected:'bad',archive:'neutral'};
+var VARS=[['short','Короткое','60-90 слов'],['standard','Стандартное','спокойный деловой тон'],['formal','Официальное','на «Вы», сдержанно'],['live','Живое','просто и по-человечески']];
+var VINSTR={
+  short:'Объём 60-90 слов, два коротких абзаца. Только самое главное.',
+  standard:'Объём 110-160 слов, три коротких абзаца. Спокойный деловой тон, но по-человечески.',
+  formal:'Объём 120-170 слов. Обращение на «Вы», сдержанный тон, без разговорных оборотов и без канцелярита.',
+  live:'Объём 90-140 слов, два или три коротких абзаца. Простой разговорный язык, как сообщение коллеге, но без сленга.'
+};
+function sname(k){for(var i=0;i<STATUS.length;i++)if(STATUS[i][0]===k)return STATUS[i][1];return k}
+function vname(k){for(var i=0;i<VARS.length;i++)if(VARS[i][0]===k)return VARS[i][1];return k}
+function now(){return new Date().toISOString()}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function el(id){return document.getElementById(id)}
+function fmtDay(iso){try{return new Date(iso).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}catch(e){return ''}}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+var app=el('app');
+
+/* ---------- данные ---------- */
+function baseDef(){return{profile:{name:'',portfolio:'',gender:''},settings:{reduce:false,theme:'dark'},resumes:[],vacancies:[],draft:{vid:'',lid:'',url:'',title:'',company:'',text:'',rid:'',variant:'live',wish:'',manual:false}}}
+function norm(d){
+  var o=baseDef();d=d||{};
+  o.profile=Object.assign(o.profile,d.profile||{});
+  o.settings=Object.assign(o.settings,d.settings||{});
+  o.draft=Object.assign(o.draft,d.draft||{});
+  o.resumes=(d.resumes||[]).map(function(r){return Object.assign({id:uid(),title:'',exp:'',skills:'',about:'',main:false},r)});
+  if(o.resumes.length&&!o.resumes.some(function(r){return r.main}))o.resumes[0].main=true;
+  o.vacancies=(d.vacancies||[]).map(function(v){
+    var x=Object.assign({id:uid(),title:'',company:'',url:'',salary:'',text:'',status:'planned',notes:'',next:'',created:now(),updated:now(),sentAt:'',rid:'',letters:[],match:null},v);
+    x.letters=Array.isArray(x.letters)?x.letters:[];return x});
+  return o;
+}
+function load(){
+  try{
+    var raw=localStorage.getItem(KEY);
+    if(raw)return norm(JSON.parse(raw));
+    var old=localStorage.getItem(OLDKEY);
+    if(old){var p=JSON.parse(old),m=norm({profile:p.profile,resumes:p.resumes});if(p.last&&p.last.input)m.draft.text=p.last.input;return m}
+  }catch(e){}
+  return norm({});
+}
+var S=load(),warned=false;
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(S));return true}
+  catch(e){if(!warned){warned=true;toast('Не удалось сохранить в браузере. Скопируйте копию в профиле, пока страница открыта.','bad')}return false}
+}
+function vacById(id){for(var i=0;i<S.vacancies.length;i++)if(S.vacancies[i].id===id)return S.vacancies[i];return null}
+function resById(id){for(var i=0;i<S.resumes.length;i++)if(S.resumes[i].id===id)return S.resumes[i];return null}
+function mainRes(){for(var i=0;i<S.resumes.length;i++)if(S.resumes[i].main)return S.resumes[i];return S.resumes[0]||null}
+function letterOf(v,lid){if(!v)return null;for(var i=0;i<v.letters.length;i++)if(v.letters[i].id===lid)return v.letters[i];return null}
+function setStatus(v,st){
+  v.status=st;v.updated=now();
+  if((st==='sent'||st==='replied'||st==='interview'||st==='offer')&&!v.sentAt)v.sentAt=now();
+}
+function fallbackTitle(text){var l=String(text||'').split('\n').map(function(x){return x.trim()}).filter(Boolean)[0]||'';return l.slice(0,70)||'Без названия'}
+function ensureVacancy(){
+  var d=S.draft,v=d.vid?vacById(d.vid):null,url=(d.url||'').trim(),reused=false;
+  if(!v&&url){var f=S.vacancies.filter(function(x){return x.url&&x.url.trim()===url})[0];if(f){v=f;reused=true;d.vid=f.id}}
+  if(!v){v={id:uid(),title:'',company:'',url:'',salary:'',text:'',status:'planned',notes:'',next:'',created:now(),updated:now(),sentAt:'',rid:'',letters:[],match:null};S.vacancies.unshift(v);d.vid=v.id}
+  v.title=(d.title||'').trim()||v.title||fallbackTitle(d.text);
+  v.company=(d.company||'').trim();v.url=url;v.text=d.text;
+  var r=resById(d.rid)||mainRes();v.rid=r?r.id:'';v.updated=now();
+  return{v:v,reused:reused};
+}
+
+/* ---------- настройки вида ---------- */
+function applySettings(){var r=document.documentElement;r.setAttribute('data-theme',S.settings.theme==='light'?'light':'dark');r.setAttribute('data-motion',S.settings.reduce?'reduce':'full')}
+function reduced(){return S.settings.reduce||matchMedia('(prefers-reduced-motion: reduce)').matches}
+
+/* ---------- мелочи интерфейса ---------- */
+var tt;
+function toast(m,kind){var t=el('toast');t.textContent=m;t.className='toast show'+(kind?' '+kind:'');clearTimeout(tt);tt=setTimeout(function(){t.className='toast'},kind==='bad'?5200:2400)}
+function flash(node){if(!node||reduced())return;node.classList.remove('saved-flash');void node.offsetWidth;node.classList.add('saved-flash')}
+function copyText(text,srcEl){
+  function fail(){if(srcEl){try{srcEl.focus();srcEl.select()}catch(e){}}toast('Не удалось скопировать. Текст выделен, скопируйте его вручную.','bad')}
+  try{navigator.clipboard.writeText(text).then(function(){toast('Скопировано')},fail)}catch(e){fail()}
+}
+function confirmBtn(btn,label,yes,fn){
+  btn.addEventListener('click',function(){
+    var box=document.createElement('div');box.className='confirm';
+    box.innerHTML='<span>'+esc(label)+'</span><button type="button" class="danger" data-y>'+esc(yes)+'</button><button type="button" data-n>Отмена</button>';
+    btn.hidden=true;btn.parentNode.insertBefore(box,btn.nextSibling);
+    box.querySelector('[data-y]').addEventListener('click',fn);
+    box.querySelector('[data-n]').addEventListener('click',function(){box.remove();btn.hidden=false});
+  });
+}
+function statusPill(k){return '<span class="pill '+(TONE[k]||'neutral')+'">'+esc(sname(k))+'</span>'}
+function statusOptions(sel){return STATUS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===sel?' selected':'')+'>'+s[1]+'</option>'}).join('')}
+function resOptions(sel,withAny){return (withAny?'<option value="">Все резюме</option>':'')+S.resumes.map(function(r){return '<option value="'+esc(r.id)+'"'+(r.id===sel?' selected':'')+'>'+esc(r.title||'Резюме без названия')+(r.main?' (основное)':'')+'</option>'}).join('')}
+function head(title){return '<header class="top"><h1>'+esc(title)+'</h1><a class="btn icon-btn" href="#profile" aria-label="Профиль, настройки и резервная копия"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></a></header>'}
+
+/* ---------- ИИ ---------- */
+var AI={sample:null,dl:null};
+function bindCaps(){
+  try{if(window.claude&&window.claude.use){
+    window.claude.use('sample').then(function(s){AI.sample=s},function(){});
+    window.claude.use('downloads').then(function(s){AI.dl=s},function(){});
+  }}catch(e){}
+}
+async function getSample(){
+  if(AI.sample)return AI.sample;
+  try{if(window.claude&&window.claude.use)AI.sample=await window.claude.use('sample')}catch(e){}
+  return AI.sample;
+}
+function aiError(e,tier){
+  var c=e&&e.code,t='Не удалось создать письмо. Нажмите кнопку ещё раз или напишите письмо вручную.',lite=false;
+  if(c==='rate_limited'){
+    lite=tier!=='quick';
+    t=e.reason==='usage_limit'
+      ?'У вашего аккаунта Claude закончился лимит использования (на бесплатном тарифе он небольшой). Он обновится позже. Можно попробовать быструю модель или написать письмо вручную.'
+      :'Слишком много запросов подряд. Закройте другие открытые копии страницы, подождите минуту и нажмите снова.';
+  }else if(c==='not_granted')t='Вы не разрешили Claude писать письма на этой странице. Нажмите кнопку ещё раз и согласитесь.';
+  else if(c==='session_expired')t='Нужно заново войти в аккаунт Claude. Войдите и нажмите кнопку снова.';
+  else if(c==='sampling_disabled')t='Для вашего аккаунта Claude из страницы недоступен. Напишите письмо вручную или пришлите вакансию мне в чат.';
+  else if(c==='prompt_too_large')t='Текст вакансии слишком длинный. Оставьте описание задач и требований.';
+  else if(c==='refused')t='Claude отказался работать с этим текстом. Проверьте, что вставлена вакансия.';
+  return{t:t,lite:lite};
+}
+function clean(t){
+  t=String(t||'').trim().replace(/^```[a-z]*\n?|```$/g,'').replace(/\*\*|__/g,'').replace(/^#+\s*/gm,'');
+  t=t.replace(/^(тема|subject)\s*:.*\n+/i,'').replace(/^["«]|["»]$/g,'');
+  t=t.replace(/\s*[—–]\s*/g,' - ');
+  return t.trim();
+}
+function sec(t,name){var m=String(t).match(new RegExp('==='+name+'===\\s*([\\s\\S]*?)(?=={3}|$)'));return m?m[1].trim():''}
+function bullets(s){return String(s||'').split('\n').map(function(x){return x.replace(/^\s*[-•*\d.)]+\s*/,'').trim()}).filter(function(x){return x&&!/^(нет|-)$/i.test(x)})}
+function resText(r){return r?[r.title,r.exp,r.skills,r.about].join('\n'):''}
+function corpus(v,res,extra){return [resText(res),v?(v.title+'\n'+v.company+'\n'+v.text):'',S.profile.name,S.profile.portfolio,extra||''].join('\n').toLowerCase()}
+function checkFacts(letter,corp){
+  var miss=[];
+  (String(letter).match(/\d[\d.,]*/g)||[]).forEach(function(n){n=n.replace(/[.,]+$/,'');if(n&&corp.indexOf(n)<0&&miss.indexOf(n)<0)miss.push(n)});
+  (String(letter).match(/[A-Za-z][A-Za-z0-9+#.\-]{2,}/g)||[]).forEach(function(w){var k=w.toLowerCase().replace(/[.\-]+$/,'');if(corp.indexOf(k)<0&&miss.indexOf(w)<0)miss.push(w)});
+  return miss;
+}
+function letterPrompt(d,res,variant,wish){
+  var p=S.profile;
+  var g=p.gender==='m'?'мужской род (рад, работал, сделал)':p.gender==='f'?'женский род (рада, работала, сделала)':'формулируй так, чтобы род не был виден';
+  return [
+    'Ты пишешь сопроводительное письмо за реального человека, который откликается на вакансию на hh.ru. Письмо должно читаться так, будто человек сам набрал его за пять минут: коротко, по делу, без шаблонов и без ощущения, что писал ИИ.',
+    '',
+    'КАК ПИСАТЬ',
+    '- '+VINSTR[variant],
+    '- Начни с «Здравствуйте!» или «Добрый день!». Не начинай с «Меня зовут» и не пиши «Уважаемые».',
+    '- Первой-двумя фразами скажи, на какую вакансию откликаешься (своими словами) и чем занимаешься.',
+    '- Дальше выбери одну-две конкретные детали из вакансии (задача, продукт, формат, инструмент) и свяжи с тем, что я реально делал. Говори про дело, а не про личные качества.',
+    '- Из навыков назови не больше трёх, только связанные с этой вакансией. Не пересказывай резюме.',
+    '- Концовка простая и человеческая. Если есть ссылка на портфолио, одной строкой. Подпись: имя.',
+    '- Предложения разной длины, живой ритм, грамотно. Не начинай подряд несколько предложений с «Я».',
+    '',
+    'ЧЕГО НЕ ДЕЛАТЬ',
+    '- Никаких штампов: «заинтересовала вакансия», «с большим интересом», «стремлюсь к развитию», «командный игрок», «ответственный», «целеустремлённый», «внести вклад», «широкий спектр», «динамично развивающаяся», «безусловно», «уверен, что».',
+    '- Никаких тире «—», списков, маркдауна, квадратных скобок и заготовок. Восклицательных знаков не больше одного.',
+    '- Не выдумывай ничего, чего нет в блоке «ОБО МНЕ»: ни опыта, ни компаний, ни цифр, ни инструментов. Если данных мало, пиши проще и честнее. Если без недостающего факта письмо получится слабым, не придумывай его, а задай вопрос в разделе ВОПРОС.',
+    '',
+    'Грамматический род: '+g+'.',
+    wish?('Пожелание от меня: '+wish):'',
+    '',
+    'ВАКАНСИЯ',
+    'Название: '+d.title,
+    'Компания: '+(d.company||'не указана'),
+    String(d.text).slice(0,7000),
+    '',
+    'ОБО МНЕ',
+    'Имя для подписи: '+(p.name||'не указано, подпиши «С уважением»'),
+    'Портфолио: '+(p.portfolio||'нет'),
+    'Профессия: '+(res.title||'не указана'),
+    'Опыт: '+(res.exp||'не указан'),
+    'Навыки: '+(res.skills||'не указаны'),
+    'О себе: '+(res.about||'не указано'),
+    '',
+    'ФОРМАТ ОТВЕТА, строго с этими метками:',
+    '===ПИСЬМО===',
+    '(только текст письма)',
+    '===ФАКТЫ===',
+    '(по одному факту из блока ОБО МНЕ в строке, которые ты использовал в письме)',
+    '===ВОПРОС===',
+    '(один короткий вопрос ко мне, если не хватило данных для сильной связки с вакансией, иначе слово «нет»)'
+  ].join('\n');
+}
+
+/* ---------- черновик письма ---------- */
+function openInLetter(vid,lid){
+  var v=vacById(vid);if(!v)return;
+  var d=S.draft;d.vid=v.id;d.url=v.url;d.title=v.title;d.company=v.company;d.text=v.text;d.rid=v.rid;d.manual=false;
+  d.lid=lid||(v.letters.length?v.letters[v.letters.length-1].id:'');
+  save();location.hash='#letter';
+}
+function clearDraft(){var d=S.draft,r=d.rid,vt=d.variant;S.draft=Object.assign(baseDef().draft,{rid:r,variant:vt});save()}
+
+var busy=false;
+function viewLetter(){
+  var d=S.draft;
+  if(!d.rid||!resById(d.rid)){var m=mainRes();d.rid=m?m.id:''}
+  var noRes=!S.resumes.length;
+  app.innerHTML=head('Письмо')+
+  '<p class="muted small">Вставьте вакансию и выберите вариант письма. Вакансия и письмо сохранятся в разделе «Вакансии».</p>'+
+  '<div class="stack">'+
+  '<label>Ссылка на вакансию<span class="hint">Необязательно. Откроется кнопкой в письме и в базе.</span><input type="url" id="d-url" inputmode="url" placeholder="https://hh.ru/vacancy/12345678" value="'+esc(d.url)+'"></label>'+
+  '<div class="row"><label>Название<input type="text" id="d-title" placeholder="Веб-дизайнер" value="'+esc(d.title)+'"></label><label>Компания<input type="text" id="d-company" value="'+esc(d.company)+'"></label></div>'+
+  '<label>Текст вакансии<span class="hint">Откройте вакансию на hh.ru, выделите весь текст, скопируйте и вставьте сюда.</span><textarea id="d-text" rows="9">'+esc(d.text)+'</textarea></label>'+
+  (noRes?'<div class="note warn">Резюме пока нет. <a href="#resumes">Добавьте резюме</a>, иначе письму не из чего складываться.</div>':'<label>Резюме для письма<select id="d-res">'+resOptions(d.rid)+'</select></label>')+
+  '<div><div class="small muted" style="font-weight:600;margin-bottom:8px">Вариант письма</div><div class="chips" role="radiogroup" aria-label="Вариант письма">'+
+    VARS.map(function(x){return '<label class="chip"><input type="radio" name="variant" value="'+x[0]+'"'+(d.variant===x[0]?' checked':'')+'>'+x[1]+'</label>'}).join('')+'</div>'+
+    '<p class="tiny muted" id="var-hint" style="margin-top:8px"></p></div>'+
+  '<label>Пожелание<span class="hint">Необязательно. Например: «упомяни работу с лендингами».</span><input type="text" id="d-wish" value="'+esc(d.wish)+'"></label>'+
+  '<div class="links"><button class="link" type="button" id="b-plan">Сохранить в «В планах»</button><button class="link" type="button" id="b-manual">Написать вручную</button><button class="link" type="button" id="b-clear">Очистить форму</button></div>'+
+  '<div id="msg" class="note" role="status" hidden></div><button type="button" id="b-lite" hidden>Попробовать быструю модель</button>'+
+  '<div class="cta"><button class="primary" type="button" id="b-go">'+(letterOf(vacById(d.vid),d.lid)?'Создать другой вариант':'Создать письмо')+'</button></div></div>'+
+  '<div id="result"></div>';
+  var map={'d-url':'url','d-title':'title','d-company':'company','d-text':'text','d-wish':'wish'};
+  Object.keys(map).forEach(function(id){el(id).addEventListener('input',function(e){S.draft[map[id]]=e.target.value;save()})});
+  if(el('d-res'))el('d-res').addEventListener('change',function(e){S.draft.rid=e.target.value;save()});
+  function hint(){var v=VARS.filter(function(x){return x[0]===S.draft.variant})[0];el('var-hint').textContent=v?v[2]:''}
+  app.querySelectorAll('input[name=variant]').forEach(function(r){r.addEventListener('change',function(){S.draft.variant=r.value;save();hint()})});hint();
+  el('b-go').addEventListener('click',generate);
+  el('b-lite').addEventListener('click',generate);
+  el('b-plan').addEventListener('click',function(){
+    if(!(S.draft.text||'').trim()&&!(S.draft.title||'').trim()&&!(S.draft.url||'').trim()){showMsg('Добавьте хотя бы название, ссылку или текст вакансии.','bad');return}
+    var r=ensureVacancy();save();toast(r.reused?'Эта вакансия уже в базе':'Вакансия сохранена в «В планах»');renderResult()});
+  el('b-manual').addEventListener('click',function(){S.draft.manual=true;save();renderResult();var t=el('letter');if(t)t.focus()});
+  el('b-clear').addEventListener('click',function(){clearDraft();viewLetter();toast('Форма очищена')});
+  renderResult();
+}
+function showMsg(t,kind,lite){var m=el('msg');if(!m)return;if(!t){m.hidden=true;m.textContent='';el('b-lite').hidden=true;return}m.className='note'+(kind?' '+kind:'');m.textContent=t;m.hidden=false;el('b-lite').hidden=!lite}
+function setBusy(on,label){
+  var b=el('b-go');if(!b)return;busy=on;b.disabled=on;b.classList.toggle('busy',on);
+  b.setAttribute('aria-busy',on?'true':'false');
+  if(on)b.innerHTML=esc(label)+'<span class="dots"><i></i><i></i><i></i></span>';
+  else b.textContent=letterOf(vacById(S.draft.vid),S.draft.lid)?'Создать другой вариант':'Создать письмо';
+}
+async function generate(ev){
+  if(busy)return;
+  var tier=(ev&&ev.currentTarget&&ev.currentTarget.id==='b-lite')?'quick':'default',d=S.draft;
+  showMsg('');
+  var vac=String(d.text||'').trim();
+  if(!vac&&!(d.url||'').trim()){showMsg('Вставьте текст вакансии.','bad');el('d-text').focus();return}
+  if(vac.length<150){showMsg('Текста вакансии мало. Страница не может открыть ссылку сама: скопируйте с hh.ru весь текст вакансии и вставьте в поле выше.','bad');el('d-text').focus();return}
+  var res=resById(d.rid)||mainRes();
+  if(!res||!(res.skills||res.about||res.title)){showMsg('Заполните резюме: профессию, навыки и пару слов о том, что вы делали. Без этого письмо придётся выдумывать.','bad');return}
+  var sample=await getSample();
+  if(!sample){showMsg('Claude здесь недоступен. Откройте страницу внутри приложения Claude или нажмите «Написать вручную».','bad');return}
+  var vd={title:(d.title||'').trim()||fallbackTitle(d.text),company:d.company,text:d.text};
+  setBusy(true,'Создаю письмо');showMsg('Создаю письмо. Это может занять до минуты.');
+  try{
+    var out=await sample(letterPrompt(vd,res,d.variant,(d.wish||'').trim()),{modelTier:tier,cache:false});
+    var raw=out&&out.text||'',txt=clean(sec(raw,'ПИСЬМО')||raw);
+    if(!txt){showMsg('Claude вернул пустой ответ. Нажмите кнопку ещё раз.','bad')}
+    else{
+      var r=ensureVacancy(),v=r.v,L={id:uid(),variant:d.variant,text:txt,facts:bullets(sec(raw,'ФАКТЫ')),question:(function(q){return /^нет\b/i.test(q)?'':q})(sec(raw,'ВОПРОС')),at:now()};
+      v.letters.push(L);d.lid=L.id;if(v.status==='planned')v.status='prepared';v.updated=now();
+      save();showMsg('');toast(r.reused?'Письмо добавлено к вакансии из базы':'Письмо создано и сохранено в «Вакансии»');
+      renderResult();var o=el('result');if(o)o.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'});
+    }
+  }catch(e){var er=aiError(e,tier);showMsg(er.t,'bad',er.lite)}
+  setBusy(false);
+}
+function renderResult(){
+  var box=el('result');if(!box)return;
+  var d=S.draft,v=d.vid?vacById(d.vid):null,L=letterOf(v,d.lid);
+  if(!L&&!d.manual){box.innerHTML='';return}
+  var others=v?v.letters.filter(function(x){return L?x.id!==L.id:true}):[];
+  box.innerHTML='<section class="card" id="res-card"><div class="head" style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h2>Письмо</h2>'+(L?'<span class="pill neutral">'+esc(vname(L.variant))+'</span>':'<span class="pill neutral">Вручную</span>')+'</div>'+
+  '<label><span class="hint">Текст можно править прямо здесь, изменения сохраняются.</span><textarea id="letter" rows="13" aria-label="Текст письма">'+esc(L?L.text:(d.manualText||''))+'</textarea></label>'+
+  '<div id="warn"></div>'+
+  (L&&L.question?'<div class="note"><b>Вопрос от Claude.</b> '+esc(L.question)+' Допишите ответ в поле «Пожелание» и создайте другой вариант.</div>':'')+
+  (L&&L.facts&&L.facts.length?'<details><summary>Какие факты из резюме использованы</summary><ul class="plain">'+L.facts.map(function(f){return '<li>'+esc(f)+'</li>'}).join('')+'</ul></details>':'')+
+  '<div class="actions"><button type="button" id="b-copy">Копировать</button>'+(L?'<button type="button" id="b-sent">Отметить: отклик отправлен</button>':'<button type="button" id="b-msave" class="primary">Сохранить письмо</button>')+'</div>'+
+  (v&&v.url?'<a class="btn" href="'+esc(v.url)+'" target="_blank" rel="noopener">Открыть вакансию на hh.ru</a>':'')+
+  (L?'<hr class="sep"><div class="stack tight"><div class="small muted" style="font-weight:600">Доработать</div>'+
+    '<label><select id="r-target" aria-label="Что дорабатывать"></select></label>'+
+    '<div class="actions"><button type="button" data-ref="short">Короче</button><button type="button" data-ref="informal">Менее формально</button><button type="button" data-ref="rewrite">Переписать</button></div><div id="ref-msg" class="small muted" role="status"></div></div>':'')+
+  '</section>'+
+  (others.length?'<section class="card"><h3>Другие варианты для этой вакансии</h3><div class="list">'+others.slice().reverse().map(function(x){return '<div class="item"><div class="head"><b>'+esc(vname(x.variant))+'</b><span class="tiny muted">'+fmtDay(x.at)+'</span></div><div class="small muted">'+esc(x.text.slice(0,110))+'…</div><div class="actions"><button type="button" data-open="'+x.id+'">Открыть</button></div></div>'}).join('')+'</div></section>':'')+
+  (v&&L?'<section class="card" id="match-card"></section>':'');
+  var ta=el('letter');
+  function updWarn(){
+    var w=el('warn');if(!w)return;
+    var vv=d.vid?vacById(d.vid):null,res=resById((vv&&vv.rid)||d.rid)||mainRes();
+    var miss=checkFacts(ta.value,corpus(vv||{title:d.title,company:d.company,text:d.text},res,d.wish));
+    w.innerHTML=miss.length?'<div class="note warn"><b>Проверьте факты.</b> В письме есть то, чего нет ни в вашем резюме, ни в вакансии: '+esc(miss.join(', '))+'. Оставьте это, только если это правда.</div>':'';
+  }
+  ta.addEventListener('input',function(){
+    if(L){L.text=ta.value;if(v)v.updated=now()}else d.manualText=ta.value;
+    save();updWarn();
+  });
+  updWarn();
+  el('b-copy').addEventListener('click',function(){copyText(ta.value,ta)});
+  if(el('b-msave'))el('b-msave').addEventListener('click',function(){
+    var t=ta.value.trim();if(!t){toast('Письмо пустое','bad');return}
+    var r=ensureVacancy(),nl={id:uid(),variant:'manual',text:t,facts:[],question:'',at:now()};
+    r.v.letters.push(nl);d.lid=nl.id;d.manual=false;d.manualText='';if(r.v.status==='planned')r.v.status='prepared';
+    save();toast('Письмо сохранено в «Вакансии»');renderResult();
+  });
+  if(el('b-sent'))el('b-sent').addEventListener('click',function(){setStatus(v,'sent');save();toast('Статус: Отклик отправлен');flash(el('res-card'))});
+  box.querySelectorAll('[data-open]').forEach(function(b){b.addEventListener('click',function(){d.lid=b.dataset.open;save();renderResult();el('result').scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'})})});
+  if(L){
+    var tg=el('r-target');
+    function fillTarget(){var ps=ta.value.split(/\n\s*\n/).filter(function(x){return x.trim()});tg.innerHTML='<option value="all">Весь текст</option>'+ps.map(function(p,i){return '<option value="'+i+'">Абзац '+(i+1)+': '+esc(p.slice(0,28))+'…</option>'}).join('')}
+    fillTarget();
+    box.querySelectorAll('[data-ref]').forEach(function(b){b.addEventListener('click',function(){refine(b.dataset.ref,tg.value,L,ta,updWarn,fillTarget)})});
+    renderMatch(v,L);
+  }
+}
+var REF={short:'Сократи примерно на треть. Сохрани смысл и все факты, ничего не добавляй.',informal:'Сделай менее формальным и более живым, как сообщение коллеге. Смысл и факты не меняй, ничего не добавляй.',rewrite:'Перепиши другими словами. Смысл и факты сохрани, ничего не добавляй.'};
+async function refine(kind,target,L,ta,updWarn,fillTarget){
+  if(busy)return;var msg=el('ref-msg'),btns=app.querySelectorAll('[data-ref]');
+  var sample=await getSample();
+  if(!sample){msg.textContent='Claude здесь недоступен. Правьте текст вручную.';return}
+  var paras=ta.value.split(/\n\s*\n/),isAll=target==='all'||!paras[+target],src=isAll?ta.value:paras[+target];
+  var prompt=['Ты редактируешь сопроводительное письмо от первого лица на русском языке.',REF[kind],
+    isAll?'Верни только новый текст письма.':'Измени только этот абзац и верни только новый текст абзаца. Письмо целиком для контекста:\n'+ta.value+'\n\nАбзац для изменения:',
+    'Не используй тире «—», списки и маркдаун. Не добавляй фактов, которых нет в тексте.','',src].join('\n');
+  busy=true;btns.forEach(function(b){b.disabled=true});msg.textContent='Дорабатываю…';
+  try{
+    var out=await sample(prompt,{modelTier:'quick',cache:false}),t=clean(out&&out.text);
+    if(!t){msg.textContent='Claude вернул пустой ответ. Попробуйте ещё раз.'}
+    else{
+      if(isAll)ta.value=t;else{paras[+target]=t;ta.value=paras.join('\n\n')}
+      L.text=ta.value;var v=vacById(S.draft.vid);if(v)v.updated=now();save();updWarn();fillTarget();msg.textContent='Готово. Можно править дальше.';flash(ta);
+    }
+  }catch(e){msg.textContent=aiError(e,'quick').t}
+  busy=false;btns.forEach(function(b){b.disabled=false});
+}
+function renderMatch(v,L){
+  var c=el('match-card');if(!c)return;var m=v.match;
+  function body(){
+    if(!m)return '<h3>Соответствие резюме</h3><p class="small muted">Разбор текста вакансии по вашему резюме: что совпадает, чего не видно, что уточнить. Это не оценка шансов.</p><button type="button" id="b-match">Разобрать соответствие</button><div id="match-msg" class="small muted" role="status"></div>';
+    var tot=m.ok.length+m.gap.length;
+    return '<h3>Соответствие резюме</h3>'+(tot?'<p class="small">Совпало <b>'+m.ok.length+' из '+tot+'</b> требований, которые Claude нашёл в вакансии.</p>':'')+
+      (m.summary?'<p class="small muted">'+esc(m.summary)+'</p>':'')+
+      (m.ok.length?'<div><b class="small">Совпадает</b><ul class="plain">'+m.ok.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div>':'')+
+      (m.gap.length?'<div><b class="small">Не видно в резюме</b><ul class="plain">'+m.gap.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div>':'')+
+      (m.ask.length?'<div><b class="small">Стоит уточнить</b><ul class="plain">'+m.ask.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div>':'')+
+      '<button type="button" id="b-match">Разобрать заново</button><div id="match-msg" class="small muted" role="status"></div>';
+  }
+  c.innerHTML=body();
+  el('b-match').addEventListener('click',async function(){
+    if(busy)return;var msg=el('match-msg'),btn=this;
+    var res=resById(v.rid)||mainRes();if(!res){msg.textContent='Сначала добавьте резюме.';return}
+    var sample=await getSample();if(!sample){msg.textContent='Claude здесь недоступен.';return}
+    busy=true;btn.disabled=true;msg.textContent='Разбираю вакансию…';
+    try{
+      var out=await sample(['Сравни вакансию с резюме. Опирайся только на текст ниже, ничего не выдумывай. Каждый пункт короткий, одной строкой, без тире «—».','',
+        'ВАКАНСИЯ',v.title+'\n'+String(v.text).slice(0,7000),'','РЕЗЮМЕ',resText(res),'',
+        'ФОРМАТ ОТВЕТА, строго с метками:','===СОВПАДАЕТ===','(требования вакансии, которые видны в резюме, по одному в строке)','===НЕ ВИДНО===','(требования вакансии, которых нет в резюме)',
+        '===УТОЧНИТЬ===','(до трёх вопросов ко мне, которые стоит уточнить)','===ИТОГ===','(два коротких предложения: почему вакансия может подойти или нет)'].join('\n'),{modelTier:'default',cache:false});
+      var raw=out&&out.text||'';
+      v.match={ok:bullets(sec(raw,'СОВПАДАЕТ')),gap:bullets(sec(raw,'НЕ ВИДНО')),ask:bullets(sec(raw,'УТОЧНИТЬ')),summary:clean(sec(raw,'ИТОГ')),at:now()};
+      v.updated=now();save();renderMatch(v,L);
+    }catch(e){msg.textContent=aiError(e,'default').t;btn.disabled=false}
+    busy=false;
+  });
+}
+
+/* ---------- главная ---------- */
+function viewHome(){
+  var V=S.vacancies,sent=V.filter(function(v){return v.sentAt}).length;
+  var replies=V.filter(function(v){return v.status==='replied'||v.status==='interview'||v.status==='offer'||(v.status==='rejected'&&v.sentAt)}).length;
+  var ints=V.filter(function(v){return v.status==='interview'||v.status==='offer'}).length;
+  var t=today(),upcoming=V.filter(function(v){return v.next&&['archive','rejected','offer'].indexOf(v.status)<0}).sort(function(a,b){return a.next<b.next?-1:1}).slice(0,4);
+  var recent=V.slice().sort(function(a,b){return a.updated<b.updated?1:-1}).slice(0,5);
+  function row(v,extra){return '<a class="item" href="#vac-'+esc(v.id)+'"><div class="head"><b>'+esc(v.title)+'</b>'+statusPill(v.status)+'</div><div class="small muted">'+esc(v.company||'Компания не указана')+' · '+fmtDay(v.updated)+'</div>'+(extra||'')+'</a>'}
+  app.innerHTML=head('Главная')+
+  (V.length?'<div class="stack tight"><div class="stats"><div class="stat"><b>'+V.length+'</b><span>в базе</span></div><div class="stat"><b>'+sent+'</b><span>отправлено</span></div><div class="stat"><b>'+replies+'</b><span>ответов</span></div><div class="stat"><b>'+ints+'</b><span>собеседований</span></div></div>'+
+    '<p class="tiny muted">'+(sent?'Ответили на '+replies+' из '+sent+' отправленных откликов. Ответами считаются и отказы.':'Отметьте отклик отправленным в карточке вакансии, и здесь появится доля ответов.')+'</p></div>'+
+    (upcoming.length?'<section class="stack tight"><h2>Ближайшие действия</h2><div class="list">'+upcoming.map(function(v){return row(v,'<div class="small due'+(v.next<t?' late':'')+'">'+(v.next<t?'Просрочено: ':'Следующее действие: ')+fmtDay(v.next+'T12:00')+'</div>')}).join('')+'</div></section>':'')+
+    '<section class="stack tight"><h2>Недавно обновлённые</h2><div class="list">'+recent.map(function(v){return row(v)}).join('')+'</div></section>'+
+    '<a class="btn primary" href="#letter" id="new-l">Новая вакансия и письмо</a>'
+  :'<div class="empty"><p><b>Здесь будет ваша статистика.</b></p><p class="muted small">Добавьте резюме, вставьте вакансию и создайте письмо. Вакансия сохранится, и вы сможете отслеживать отклик.</p><a class="btn primary" href="#letter">Создать первое письмо</a>'+(S.resumes.length?'':'<a class="btn" href="#resumes">Сначала добавить резюме</a>')+'</div>');
+  var n=el('new-l');if(n)n.addEventListener('click',function(){clearDraft()});
+}
+
+/* ---------- вакансии ---------- */
+var F={q:'',st:'',sort:'new',rid:''};
+function viewVacancies(){
+  app.innerHTML=head('Вакансии')+
+  (S.vacancies.length?'<div class="stack tight"><label><span class="hint">Поиск по названию, компании и заметкам</span><input type="search" id="f-q" value="'+esc(F.q)+'" placeholder="Например: Яндекс"></label>'+
+  '<div class="row"><label>Статус<select id="f-st"><option value="">Все статусы</option>'+statusOptions(F.st)+'</select></label>'+
+  '<label>Порядок<select id="f-sort"><option value="new"'+(F.sort==='new'?' selected':'')+'>Новые сначала</option><option value="next"'+(F.sort==='next'?' selected':'')+'>Ближайшее действие</option><option value="upd"'+(F.sort==='upd'?' selected':'')+'>Недавно обновлённые</option></select></label></div>'+
+  (S.resumes.length>1?'<label>Резюме<select id="f-rid">'+resOptions(F.rid,true)+'</select></label>':'')+'</div><div id="vlist" class="list"></div>'
+  :'<div class="empty"><p><b>Пока нет сохранённых вакансий.</b></p><p class="muted small">Вакансия сохраняется, когда вы создаёте письмо или нажимаете «Сохранить в «В планах»».</p></div>')+
+  '<a class="btn primary" href="#letter" id="add-v">Добавить вакансию</a>';
+  el('add-v').addEventListener('click',function(){clearDraft()});
+  if(!S.vacancies.length)return;
+  function list(){
+    var q=F.q.trim().toLowerCase(),t=today();
+    var L=S.vacancies.filter(function(v){
+      if(F.st&&v.status!==F.st)return false;if(F.rid&&v.rid!==F.rid)return false;
+      return !q||(v.title+' '+v.company+' '+v.notes).toLowerCase().indexOf(q)>-1;
+    });
+    L.sort(function(a,b){
+      if(F.sort==='next'){if(!a.next&&!b.next)return a.created<b.created?1:-1;if(!a.next)return 1;if(!b.next)return -1;return a.next<b.next?-1:1}
+      if(F.sort==='upd')return a.updated<b.updated?1:-1;
+      return a.created<b.created?1:-1;
+    });
+    el('vlist').innerHTML=L.length?L.map(function(v){
+      return '<a class="item" href="#vac-'+esc(v.id)+'"><div class="head"><b>'+esc(v.title)+'</b>'+statusPill(v.status)+'</div><div class="small muted">'+esc(v.company||'Компания не указана')+' · сохранена '+fmtDay(v.created)+(v.letters.length?' · писем: '+v.letters.length:'')+'</div>'+
+      (v.next?'<div class="small due'+(v.next<t&&['archive','rejected','offer'].indexOf(v.status)<0?' late':'')+'">Следующее действие: '+fmtDay(v.next+'T12:00')+'</div>':'')+'</a>'}).join('')
+      :'<div class="empty"><p class="muted">Ничего не найдено. Измените поиск или фильтры.</p></div>';
+  }
+  el('f-q').addEventListener('input',function(e){F.q=e.target.value;list()});
+  el('f-st').addEventListener('change',function(e){F.st=e.target.value;list()});
+  el('f-sort').addEventListener('change',function(e){F.sort=e.target.value;list()});
+  if(el('f-rid'))el('f-rid').addEventListener('change',function(e){F.rid=e.target.value;list()});
+  list();
+}
+function viewVac(id){
+  var v=vacById(id);
+  if(!v){app.innerHTML=head('Вакансия')+'<div class="empty"><p>Такой вакансии нет. Возможно, её удалили.</p><a class="btn" href="#vacancies">К списку вакансий</a></div>';return}
+  app.innerHTML=head('Вакансия')+
+  '<div class="stack"><a class="small" href="#vacancies">← Все вакансии</a>'+
+  '<label>Название<input type="text" id="e-title" value="'+esc(v.title)+'"></label>'+
+  '<div class="row"><label>Компания<input type="text" id="e-company" value="'+esc(v.company)+'"></label><label>Зарплата<input type="text" id="e-salary" value="'+esc(v.salary)+'" placeholder="если указана"></label></div>'+
+  '<label>Ссылка<input type="url" id="e-url" inputmode="url" value="'+esc(v.url)+'"></label>'+
+  (v.url?'<a class="btn" href="'+esc(v.url)+'" target="_blank" rel="noopener">Открыть вакансию на hh.ru</a>':'')+
+  '<section class="card" id="st-card"><label>Статус<select id="e-status">'+statusOptions(v.status)+'</select></label>'+
+  '<p class="tiny muted">Статус меняется только вами. Письмо или копирование не считаются отправкой.</p>'+
+  '<div class="row"><label>Следующее действие<input type="date" id="e-next" value="'+esc(v.next)+'"></label>'+(S.resumes.length?'<label>Резюме<select id="e-res">'+resOptions(v.rid)+'</select></label>':'')+'</div>'+
+  '<label>Заметки<textarea id="e-notes" rows="4" placeholder="Кто ответил, что обсудили, что подготовить">'+esc(v.notes)+'</textarea></label>'+
+  '<p class="tiny muted">Сохранена '+fmtDay(v.created)+(v.sentAt?' · отправлен отклик '+fmtDay(v.sentAt):'')+'</p></section>'+
+  '<section class="stack tight"><h2>Письма ('+v.letters.length+')</h2>'+
+  (v.letters.length?'<div class="list">'+v.letters.slice().reverse().map(function(L){return '<div class="item"><div class="head"><b>'+esc(vname(L.variant))+'</b><span class="tiny muted">'+fmtDay(L.at)+'</span></div><details><summary>Показать текст</summary><textarea readonly rows="9" id="lt-'+L.id+'">'+esc(L.text)+'</textarea></details><div class="actions"><button type="button" data-copy="'+L.id+'">Копировать</button><button type="button" data-edit="'+L.id+'">Открыть в редакторе</button><div><button type="button" class="danger" data-dl="'+L.id+'" style="width:100%">Удалить</button></div></div></div>'}).join('')+'</div>':'<p class="small muted">Писем пока нет.</p>')+
+  '<button type="button" class="primary" id="b-newl">Создать письмо для этой вакансии</button></section>'+
+  (v.text?'<details><summary>Текст вакансии</summary><p class="small muted" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px">'+esc(v.text)+'</p></details>':'')+
+  '<div id="del-box"><button type="button" class="danger" id="b-del" style="width:100%">Удалить вакансию</button></div></div>';
+  function bind(id2,key,cb){el(id2).addEventListener('input',function(e){v[key]=e.target.value;v.updated=now();save();if(cb)cb()})}
+  bind('e-title','title');bind('e-company','company');bind('e-salary','salary');bind('e-url','url');bind('e-notes','notes');
+  el('e-next').addEventListener('change',function(e){v.next=e.target.value;v.updated=now();save();toast(v.next?'Дата сохранена':'Дата убрана');flash(el('st-card'))});
+  if(el('e-res'))el('e-res').addEventListener('change',function(e){v.rid=e.target.value;v.updated=now();save();toast('Резюме выбрано')});
+  el('e-status').addEventListener('change',function(e){setStatus(v,e.target.value);save();toast('Статус: '+sname(v.status));flash(el('st-card'))});
+  app.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var L=letterOf(v,b.dataset.copy);copyText(L.text,el('lt-'+L.id))})});
+  app.querySelectorAll('[data-edit]').forEach(function(b){b.addEventListener('click',function(){openInLetter(v.id,b.dataset.edit)})});
+  app.querySelectorAll('[data-dl]').forEach(function(b){confirmBtn(b,'Удалить это письмо?','Да, удалить',function(){v.letters=v.letters.filter(function(x){return x.id!==b.dataset.dl});if(S.draft.lid===b.dataset.dl)S.draft.lid='';save();viewVac(id);toast('Письмо удалено')})});
+  el('b-newl').addEventListener('click',function(){openInLetter(v.id,'')});
+  confirmBtn(el('b-del'),'Удалить вакансию вместе с письмами и заметками? Это нельзя отменить.','Да, удалить',function(){S.vacancies=S.vacancies.filter(function(x){return x.id!==v.id});if(S.draft.vid===v.id)clearDraft();save();location.hash='#vacancies';toast('Вакансия удалена')});
+}
+
+/* ---------- резюме ---------- */
+function viewResumes(){
+  app.innerHTML=head('Резюме')+
+  '<p class="muted small">Только ваши реальные данные. Чем конкретнее поля, тем живее и точнее письмо. Claude ничего не меняет в резюме сам.</p>'+
+  '<div id="rlist" class="stack">'+S.resumes.map(function(r){
+    var tips=[];if(!r.skills.trim())tips.push('навыки');if(r.about.trim().length<60)tips.push('что именно вы делали');if(!r.exp.trim())tips.push('опыт');
+    return '<section class="card" data-id="'+esc(r.id)+'"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3>'+esc(r.title||'Резюме без названия')+'</h3>'+(r.main?'<span class="pill ok">Основное</span>':'')+'</div>'+
+    '<div class="row"><label>Название<input type="text" data-k="title" value="'+esc(r.title)+'" placeholder="Веб-дизайнер"></label><label>Опыт<input type="text" data-k="exp" value="'+esc(r.exp)+'" placeholder="например, 2 года"></label></div>'+
+    '<label>Навыки (через запятую)<textarea data-k="skills" rows="3">'+esc(r.skills)+'</textarea></label>'+
+    '<label>Что вы делали, своими словами<textarea data-k="about" rows="5" placeholder="Например: делал лендинги и интерфейсы для небольших проектов, собирал прототипы в Figma">'+esc(r.about)+'</textarea></label>'+
+    (tips.length?'<p class="tiny muted">Стоит дополнить: '+esc(tips.join(', '))+'.</p>':'')+
+    '<div class="actions">'+(r.main?'':'<button type="button" data-main="'+esc(r.id)+'">Сделать основным</button>')+'<button type="button" data-dup="'+esc(r.id)+'">Дублировать</button></div>'+
+    '<div><button type="button" class="danger" data-del="'+esc(r.id)+'" style="width:100%">Удалить резюме</button></div></section>'}).join('')+'</div>'+
+  (S.resumes.length?'':'<div class="empty"><p><b>Резюме пока нет.</b></p><p class="muted small">Из него Claude берёт факты для писем.</p></div>')+
+  '<button class="primary" type="button" id="r-add">Добавить резюме</button>';
+  app.querySelectorAll('[data-k]').forEach(function(f){f.addEventListener('input',function(){
+    var card=f.closest('[data-id]'),r=resById(card.dataset.id);r[f.dataset.k]=f.value;save();
+    if(f.dataset.k==='title'){var h=card.querySelector('h3');if(h)h.textContent=f.value||'Резюме без названия'}
+  })});
+  app.querySelectorAll('[data-main]').forEach(function(b){b.addEventListener('click',function(){S.resumes.forEach(function(r){r.main=r.id===b.dataset.main});save();viewResumes();toast('Основное резюме выбрано')})});
+  app.querySelectorAll('[data-dup]').forEach(function(b){b.addEventListener('click',function(){var r=resById(b.dataset.dup),c=Object.assign({},r,{id:uid(),main:false,title:(r.title||'Резюме')+' (копия)'});S.resumes.push(c);save();viewResumes();toast('Копия создана')})});
+  app.querySelectorAll('[data-del]').forEach(function(b){confirmBtn(b,'Удалить резюме? Письма, уже созданные по нему, останутся.','Да, удалить',function(){
+    var was=resById(b.dataset.del);S.resumes=S.resumes.filter(function(r){return r.id!==b.dataset.del});
+    if(was&&was.main&&S.resumes.length)S.resumes[0].main=true;save();viewResumes();toast('Резюме удалено')})});
+  el('r-add').addEventListener('click',function(){S.resumes.push({id:uid(),title:'',exp:'',skills:'',about:'',main:!S.resumes.length});save();viewResumes();var f=app.querySelectorAll('[data-k=title]');if(f.length)f[f.length-1].focus()});
+}
+
+/* ---------- профиль, копия ---------- */
+function csvEsc(x){x=String(x==null?'':x);return /[",\n;]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}
+function csvData(){
+  var rows=[['Вакансия','Компания','Ссылка','Зарплата','Статус','Сохранена','Отправлен отклик','Резюме','Следующее действие','Заметки','Последнее письмо']];
+  S.vacancies.forEach(function(v){var L=v.letters[v.letters.length-1],r=resById(v.rid);
+    rows.push([v.title,v.company,v.url,v.salary,sname(v.status),v.created.slice(0,10),v.sentAt?v.sentAt.slice(0,10):'',r?r.title:'',v.next,v.notes,L?L.text:''])});
+  return '﻿'+rows.map(function(r){return r.map(csvEsc).join(';')}).join('\r\n');
+}
+async function saveFile(name,data){
+  var dl=AI.dl;if(!dl){try{if(window.claude&&window.claude.use)dl=AI.dl=await window.claude.use('downloads')}catch(e){}}
+  if(!dl){toast('Скачивание здесь недоступно. Нажмите «Скопировать копию».','bad');return}
+  try{await dl.save({filename:name,data:data});toast('Файл сохранён')}
+  catch(e){var c=e&&e.code;if(c==='declined')return;toast(c==='host_unavailable'?'В этом приложении файл сохранить нельзя. Скопируйте копию.':'Не удалось сохранить файл. Скопируйте копию.','bad')}
+}
+function backupJSON(){return JSON.stringify(Object.assign({},S,{draft:baseDef().draft}),null,1)}
+function viewProfile(){
+  var p=S.profile;
+  app.innerHTML=head('Профиль')+
+  '<div class="stack"><a class="small" href="#letter">← Назад</a>'+
+  '<section class="stack"><h2>Для писем</h2><div class="row"><label>Имя для подписи<input type="text" id="p-name" value="'+esc(p.name)+'"></label><label>Ссылка на портфолио<input type="url" id="p-port" value="'+esc(p.portfolio)+'" placeholder="https://"></label></div>'+
+  '<label>Как писать о себе<select id="p-gender"><option value="">Нейтрально</option><option value="m"'+(p.gender==='m'?' selected':'')+'>Мужской род (рад, сделал)</option><option value="f"'+(p.gender==='f'?' selected':'')+'>Женский род (рада, сделала)</option></select></label></section>'+
+  '<section class="stack"><h2>Вид</h2><label>Тема<select id="p-theme"><option value="dark"'+(S.settings.theme!=='light'?' selected':'')+'>Тёмная</option><option value="light"'+(S.settings.theme==='light'?' selected':'')+'>Светлая</option></select></label>'+
+  '<label class="check"><input type="checkbox" id="p-reduce"'+(S.settings.reduce?' checked':'')+'>Уменьшить анимацию</label><p class="tiny muted">Если на телефоне включено «Уменьшить движение», анимации отключатся и без этой настройки.</p></section>'+
+  '<section class="stack"><h2>Резервная копия</h2><p class="small muted">Данные хранятся только в этом браузере. Очистка данных Safari или другой браузер их сотрут, поэтому иногда сохраняйте копию.</p>'+
+  '<div class="actions"><button type="button" id="b-exp">Скачать копию (JSON)</button><button type="button" id="b-expc">Скопировать копию</button></div>'+
+  '<button type="button" id="b-csv">Скачать список откликов (CSV)</button>'+
+  '<label>Восстановить из копии<span class="hint">Выберите файл или вставьте скопированный текст. Текущие данные будут заменены.</span><input type="file" id="i-file" accept=".json,application/json,text/plain"></label>'+
+  '<textarea id="i-text" rows="3" placeholder="Или вставьте текст копии сюда" aria-label="Текст копии"></textarea>'+
+  '<div id="imp-box"><button type="button" id="b-imp">Восстановить</button></div><div id="imp-msg" class="small" role="status"></div></section>'+
+  '<section class="stack"><h2>Удаление</h2><div id="clr-box"><button type="button" class="danger" id="b-clr" style="width:100%">Удалить все данные</button></div><p class="tiny muted">Сначала скачайте копию. Удаление нельзя отменить.</p></section></div>';
+  el('p-name').addEventListener('input',function(e){S.profile.name=e.target.value;save()});
+  el('p-port').addEventListener('input',function(e){S.profile.portfolio=e.target.value;save()});
+  el('p-gender').addEventListener('change',function(e){S.profile.gender=e.target.value;save();toast('Сохранено')});
+  el('p-theme').addEventListener('change',function(e){S.settings.theme=e.target.value;save();applySettings();toast('Тема изменена')});
+  el('p-reduce').addEventListener('change',function(e){S.settings.reduce=e.target.checked;save();applySettings();toast(e.target.checked?'Анимация уменьшена':'Анимация включена')});
+  el('b-exp').addEventListener('click',function(){saveFile('pomoshnik-otklikov-'+today()+'.json',backupJSON())});
+  el('b-expc').addEventListener('click',function(){copyText(backupJSON())});
+  el('b-csv').addEventListener('click',function(){if(!S.vacancies.length){toast('Пока нет вакансий для списка','bad');return}saveFile('otkliki-'+today()+'.csv',csvData())});
+  el('i-file').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var fr=new FileReader();fr.onload=function(){el('i-text').value=String(fr.result||'')};fr.onerror=function(){el('imp-msg').textContent='Не удалось прочитать файл.'};fr.readAsText(f)});
+  confirmBtn(el('b-imp'),'Текущие вакансии, письма и резюме будут заменены данными из копии.','Да, восстановить',function(){
+    var m=el('imp-msg');
+    try{
+      var t=el('i-text').value.trim();if(!t)throw new Error('empty');
+      var d=JSON.parse(t);if(!d||(!Array.isArray(d.vacancies)&&!Array.isArray(d.resumes)))throw new Error('shape');
+      S=norm(d);save();applySettings();viewProfile();toast('Данные восстановлены: вакансий '+S.vacancies.length+', резюме '+S.resumes.length);
+    }catch(e){var box=el('imp-box');var cf=box.querySelector('.confirm');if(cf)cf.remove();el('b-imp').hidden=false;m.textContent=e.message==='empty'?'Выберите файл или вставьте текст копии.':'Это не похоже на копию приложения. Проверьте, что файл или текст целые.';m.style.color='var(--bad)'}
+  });
+  confirmBtn(el('b-clr'),'Удалить все вакансии, письма и резюме? Это нельзя отменить.','Да, удалить всё',function(){S=norm({});save();applySettings();viewProfile();toast('Данные удалены')});
+}
+
+/* ---------- маршруты ---------- */
+var VIEWS={home:viewHome,vacancies:viewVacancies,letter:viewLetter,resumes:viewResumes,profile:viewProfile},TABS=['home','vacancies','letter','resumes'];
+function route(scroll){
+  var h=(location.hash||'#letter').slice(1),tab,run;
+  if(h.indexOf('vac-')===0){tab='vacancies';run=function(){viewVac(h.slice(4))}}
+  else if(VIEWS[h]){tab=h;run=VIEWS[h]}
+  else{tab='letter';run=viewLetter}
+  busy=false;run();
+  document.querySelectorAll('nav.tabs a').forEach(function(a){if(a.dataset.tab===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  var i=TABS.indexOf(tab),ind=el('tab-ind');ind.style.opacity=i<0?'0':'1';ind.style.transform='translateX('+Math.max(0,i)*100+'%)';
+  if(scroll){window.scrollTo(0,0);if(!reduced()){app.classList.remove('view-in');void app.offsetWidth;app.classList.add('view-in')}}
+}
+window.addEventListener('hashchange',function(){route(true)});
+applySettings();bindCaps();route(false);
+})();
+</script>
+
+</body></html>
